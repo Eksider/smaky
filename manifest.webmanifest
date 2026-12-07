@@ -1,0 +1,17 @@
+{
+  "name": "Смаки",
+  "short_name": "Смаки",
+  "description": "Свайпай справжні фото каблучок: застосунок запам’ятовує смак і збирає колекцію.",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1d0c15",
+  "theme_color": "#1d0c15",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

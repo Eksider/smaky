@@ -1,28 +1,25 @@
 // App state, local persistence (IndexedDB, then localStorage, then memory) and input sanitising.
-import { now, clone, rid, toast, CODE_RE, CAT_RE, ID_RE, BLOB_RE, DATA_RE } from './util.js';
+import { now, clone, rid, toast, CODE_RE, CAT_RE, ID_RE, DATA_RE } from './util.js';
 
 export const DEFAULT_CAT = 'drings';
-export const blank = () => ({ v: 1, sw: {}, decks: [], cache: {}, friends: [], pub: false, name: '', cat: DEFAULT_CAT, t: 0 });
+export const blank = () => ({ v: 1, sw: {}, decks: [], friends: [], name: '', cat: DEFAULT_CAT, t: 0, bk: null });
 
 // sw: { code: [verdict, unixSeconds] } where verdict is 2 super, 1 like, -1 dislike.
-// decks: own photo categories; cache: copies of other people's decks this viewer has swiped.
+// decks: own photo categories (photos kept on this device); friends: results opened from a code.
+// bk: { t, n } time and number of ratings of the last saved backup file.
 // Built-in catalogs (data/<id>/catalog.json) are not saved: they ship with the app.
 export const app = {
   S: blank(),
   UI: { tab: 'cats', cat: DEFAULT_CAT, coCat: DEFAULT_CAT },
   Q: {},        // card queues per category
-  HIST: [],     // undo stack of swiped items
+  HIST: [],     // undo stack: { it, prev } — the swiped item and the verdict it had before (re-shown items)
   BUILTIN: new Map(), // catalogs shipped with the app, by deck id
-  REMOTE: new Map(), // decks other people shared, by deck id
-  LIVE: { taste: [], ready: false, err: false, slow: false },
-  PN: {},       // profile names by user id
   storeMode: 'mem',
-  cloud: { db: null, user: null, uid: null, assets: null, canWrite: null, status: 'local', blocked: false, pubBlocked: false, pubAt: 0 },
   hooks: {},
 };
 
 export function findDeck(id) {
-  return app.BUILTIN.get(id) || app.S.decks.find((d) => d.id === id) || app.REMOTE.get(id) || app.S.cache[id] || null;
+  return app.BUILTIN.get(id) || app.S.decks.find((d) => d.id === id) || null;
 }
 
 // ---------- local storage ----------
@@ -74,7 +71,7 @@ async function writeLocal() {
 let localTimer = null;
 export function saveLocalNow() { clearTimeout(localTimer); writeLocal(); }
 
-// Every change goes through save(): local write soon, cloud write after a pause.
+// Every change goes through save(): written to the device after a short pause.
 export function save() {
   app.S.t = now();
   clearTimeout(localTimer);
@@ -82,13 +79,12 @@ export function save() {
   app.hooks.onSave?.();
 }
 
-// ---------- sanitising (local, cloud and pasted data are all untrusted) ----------
+// ---------- sanitising (saved, restored and pasted data are all untrusted) ----------
 const str = (v, n) => String(v ?? '').slice(0, n);
 
-export function cleanItems(a, allowData) {
+export function cleanItems(a) {
   return (Array.isArray(a) ? a : []).slice(0, 400).map((x) => {
-    let src = typeof x?.src === 'string' ? x.src : '';
-    if (src && !(BLOB_RE.test(src) || (allowData && DATA_RE.test(src)))) src = '';
+    const src = typeof x?.src === 'string' && DATA_RE.test(x.src) ? x.src : '';
     return {
       id: str(x?.id, 12),
       src,
@@ -98,9 +94,9 @@ export function cleanItems(a, allowData) {
   }).filter((x) => ID_RE.test(x.id));
 }
 
-export function cleanDeck(d, allowData = false) {
+export function cleanDeck(d) {
   if (!d || typeof d !== 'object' || !/^[a-z0-9]{4,12}$/.test(String(d.id))) return null;
-  return { id: String(d.id), name: str(d.name, 40) || 'Добірка', items: cleanItems(d.items, allowData), shared: !!d.shared, t: +d.t || 0, owner: str(d.owner, 120) };
+  return { id: String(d.id), name: str(d.name, 40) || 'Добірка', items: cleanItems(d.items), t: +d.t || 0 };
 }
 
 export function cleanPayload(p) {
@@ -111,9 +107,9 @@ export function cleanPayload(p) {
     if (!CAT_RE.test(k) || !c || typeof c !== 'object') continue;
     o.c[k] = { t: str(c.t, 40) || 'Категорія', p: str(c.p, 300), l: codes(c.l), s: codes(c.s), k: Math.max(0, Math.min(1e6, Math.round(+c.k || 0))) };
   }
-  if (p.ph && typeof p.ph === 'object') {
+  if (p.ph && typeof p.ph === 'object') { // captions of photos from someone's own deck (the photos stay on their phone)
     for (const [k, v] of Object.entries(p.ph).slice(0, 400)) {
-      if (CODE_RE.test(k) && Array.isArray(v)) o.ph[k] = [BLOB_RE.test(v[0]) ? v[0] : '', str(v[1], 60)];
+      if (CODE_RE.test(k) && Array.isArray(v)) o.ph[k] = ['', str(v[1], 60)];
     }
   }
   return o;
@@ -122,8 +118,8 @@ export function cleanPayload(p) {
 export function sanitize(o) {
   if (!o || typeof o !== 'object') return null;
   const r = blank();
-  r.pub = !!o.pub;
   r.name = str(o.name, 40);
+  if (o.bk && typeof o.bk === 'object') r.bk = { t: +o.bk.t || 0, n: Math.max(0, Math.round(+o.bk.n || 0)) };
   r.cat = typeof o.cat === 'string' && CAT_RE.test(o.cat) ? o.cat : DEFAULT_CAT;
   r.t = +o.t || 0;
   if (o.sw && typeof o.sw === 'object') {
@@ -131,10 +127,7 @@ export function sanitize(o) {
       if (CODE_RE.test(k) && Array.isArray(v) && [-1, 1, 2].includes(v[0])) r.sw[k] = [v[0], +v[1] || 0];
     }
   }
-  if (Array.isArray(o.decks)) r.decks = o.decks.slice(0, 30).map((d) => cleanDeck(d, true)).filter(Boolean);
-  if (o.cache && typeof o.cache === 'object') {
-    for (const [k, d] of Object.entries(o.cache)) { const c = cleanDeck({ ...d, id: k }); if (c) r.cache[k] = c; }
-  }
+  if (Array.isArray(o.decks)) r.decks = o.decks.slice(0, 30).map(cleanDeck).filter(Boolean);
   if (Array.isArray(o.friends)) {
     r.friends = o.friends.slice(0, 20).map((f) => {
       const p = cleanPayload(f?.p);
@@ -142,24 +135,4 @@ export function sanitize(o) {
     }).filter(Boolean);
   }
   return r;
-}
-
-// Cloud copy: photos kept only on this device are left out (their slot keeps the id).
-export function remoteCopy() {
-  const o = clone(app.S);
-  for (const d of o.decks) for (const x of d.items) if (x.src && !BLOB_RE.test(x.src)) x.src = '';
-  if (JSON.stringify(o).length > 240000) {
-    const dis = Object.entries(o.sw).filter(([, v]) => v[0] < 0).sort((a, b) => a[1][1] - b[1][1]);
-    for (const [k] of dis.slice(0, Math.ceil(dis.length / 2))) delete o.sw[k];
-  }
-  return o;
-}
-
-// After loading the cloud copy, put back device-only photos by item id.
-export function patchPhotos(r, local) {
-  for (const d of r.decks) {
-    const ld = local.decks.find((x) => x.id === d.id);
-    if (!ld) continue;
-    for (const x of d.items) if (!x.src) { const m = ld.items.find((y) => y.id === x.id); if (m?.src) x.src = m.src; }
-  }
 }

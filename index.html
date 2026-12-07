@@ -4,11 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Смаки</title>
-<meta name="claude:search" content="Смаки — мобільний застосунок, де смаки позначають свайпами по справжніх фото: каталог із семисот каблучок з п’яти українських ювелірних магазинів, а також власні добірки з фото галереї (квіти, одяг, будь-що). Свайп вправо означає подобається, вліво — ні; добірка підлаштовується під метал, камінь і стиль, а колекція і профіль смаку збираються самі. Темний оксамитовий дизайн, фото на білих картках. Схоже на картки зі свайпами або мудборд вподобань, яким можна поділитись.">
+<meta name="description" content="Свайпай справжні фото каблучок: застосунок запам’ятовує смак, підбирає схожі й збирає колекцію.">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<meta property="og:title" content="Смаки">
+<meta property="og:description" content="Свайпай каблучки, а застосунок збере колекцію і профіль смаку.">
+<meta property="og:image" content="https://eksider.github.io/smaky/icons/icon-512.png">
 <meta name="theme-color" content="#1d0c15">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Смаки">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
@@ -21,7 +29,7 @@
       <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="19.5" r="8.5" fill="none" stroke="#ecb99f" stroke-width="2.4"/><path d="M11.5 8.2L13.6 5h4.8l2.1 3.2L16 12.6z" fill="#f7efea"/></svg>
       <h1>Смаки</h1>
     </div>
-    <div class="sync local" id="sync" aria-live="polite"><i></i><span>На пристрої</span></div>
+    <button class="store" id="store" data-tab="share" data-to="backup"><i></i><span>На пристрої</span></button>
   </header>
 
   <main id="main">
@@ -49,7 +57,7 @@
     <section class="view" id="v-share">
       <div class="pad">
         <h2>Поділитись смаками</h2>
-        <p class="lead">Надішли результати повідомленням або відкрий ті, що надіслали тобі.</p>
+        <p class="lead">Надішли результати повідомленням, відкрий ті, що надіслали тобі, або збережи копію своїх оцінок.</p>
         <div class="cols">
           <div>
             <div class="panel">
@@ -58,14 +66,15 @@
               <input type="text" id="sh-name" maxlength="40" autocomplete="off" placeholder="Наприклад, Оля">
               <textarea id="sh-text" readonly aria-label="Повідомлення з результатами"></textarea>
               <div class="row"><button class="btn" id="sh-copy">Скопіювати повідомлення</button></div>
-              <p class="note">Встав його в месенджер. Отримувач відкриває «Смаки», розділ «Поділитись», і вставляє повідомлення в поле «Відкрити результати».</p>
+              <p class="note">Встав його в месенджер. Отримувач просто відкриває посилання з повідомлення і бачить твою колекцію з фото.</p>
             </div>
-            <div class="panel" id="sh-live"></div>
+            <div class="panel" id="sh-backup"></div>
           </div>
           <div>
             <div class="panel">
               <h3>Відкрити результати</h3>
-              <textarea id="sh-in" placeholder="Встав сюди повідомлення з кодом SMK1…" aria-label="Повідомлення з кодом"></textarea>
+              <p class="note" style="margin:0 0 10px">Якщо посилання не відкривається, встав сюди все повідомлення.</p>
+              <textarea id="sh-in" placeholder="Встав сюди повідомлення з посиланням або кодом SMK1…" aria-label="Повідомлення з кодом"></textarea>
               <div class="row"><button class="btn" id="sh-open">Відкрити</button></div>
             </div>
             <div class="panel"><h3>Смаки інших</h3><div id="sh-friends"></div></div>

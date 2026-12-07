@@ -1,9 +1,10 @@
 // The swipe deck: drag or buttons, undo, progress and a live taste panel on wide screens.
 import { app, findDeck, save, DEFAULT_CAT } from '../state.js';
-import { titleOf, artOf, catOf } from '../catalog.js';
-import { stats, ensureQueue, allCats } from '../engine.js';
-import { $, esc, pl, now, clone, reduceMotion } from '../util.js';
+import { titleOf, artOf } from '../catalog.js';
+import { stats, ensureQueue, againQueue, allCats } from '../engine.js';
+import { $, esc, pl, now, reduceMotion, toast } from '../util.js';
 import { miniHTML } from './parts.js';
+import { openViewer } from './viewer.js';
 
 let busy = false;
 const STAMPS = '<span class="stamp like">Подобається</span><span class="stamp nope">Не моє</span><span class="stamp sup">Супер</span>';
@@ -31,6 +32,8 @@ export function renderSwipe() {
 
 function renderProg() {
   const cat = app.UI.cat, st = stats(cat), el = $('#sw-prog');
+  const back = (app.Q[cat] || []).filter((x) => x.again).length;
+  if (back) { el.innerHTML = `<span>Відхилені ще раз · залишилось ${back}. Свайп вправо поверне фото в колекцію</span>`; return; }
   const total = findDeck(cat.slice(1))?.items.filter((x) => x.src).length || 0, seen = Math.min(st.n, total), need = 10;
   const tail = st.n < need ? ` · ще ${pl(need - st.n, 'свайп', 'свайпи', 'свайпів')} до підбору` : ' · підбір під твій смак';
   el.innerHTML = `<span>${seen} з ${total} переглянуто${total ? tail : ''}</span><span class="bar"><i style="width:${total ? Math.round((seen / total) * 100) : 0}%"></i></span>`;
@@ -43,7 +46,7 @@ function emptyHTML(cat) {
   if (!d.items.some((x) => x.src)) {
     return `<div class="empty"><h3>У добірці ще немає фото</h3>${own ? `<button class="btn" data-edit="${esc(d.id)}">Додати фото</button>` : ''}</div>`;
   }
-  return `<div class="empty"><h3>Усі фото переглянуто</h3><p class="note">Колекція і профіль смаку вже чекають.</p><div class="row center"><button class="btn" data-tab="coll">До колекції</button><button class="btn ghost" data-act="again">Показати відхилені ще раз</button></div></div>`;
+  return `<div class="empty"><h3>Усі фото переглянуто</h3><p class="note">Колекція і профіль смаку вже чекають.</p><div class="row center"><button class="btn" data-tab="coll">До колекції</button><button class="btn ghost" data-act="again">Переглянути відхилені ще раз</button></div></div>`;
 }
 
 export function renderDeck() {
@@ -53,7 +56,7 @@ export function renderDeck() {
   if (!q.length) { deck.innerHTML = emptyHTML(cat); return; }
   deck.innerHTML = (q[1] ? `<div class="card back" aria-hidden="true">${cardInner(q[1])}</div>` : '') +
     `<div class="card cur">${cardInner(q[0])}${STAMPS}</div>`;
-  bindDrag(deck.querySelector('.card.cur'));
+  bindDrag(deck.querySelector('.card.cur'), q[0]);
 }
 
 export function renderSide() {
@@ -78,12 +81,8 @@ export function commit(v) {
   const stamp = card.querySelector(v === 2 ? '.stamp.sup' : v > 0 ? '.stamp.like' : '.stamp.nope');
   if (stamp) stamp.style.opacity = 1;
   setTimeout(() => {
+    app.HIST.push({ it, prev: app.S.sw[it.code] }); // prev: the old verdict of a photo shown again
     app.S.sw[it.code] = [v, now()];
-    if (cat[0] === 'd') { // keep a copy of someone else's deck, so the collection survives if they remove it
-      const id = cat.slice(1);
-      if (!app.S.decks.some((d) => d.id === id) && app.REMOTE.has(id)) app.S.cache[id] = clone(app.REMOTE.get(id));
-    }
-    app.HIST.push(it);
     if (app.HIST.length > 40) app.HIST.shift();
     q.shift();
     busy = false;
@@ -93,26 +92,27 @@ export function commit(v) {
 }
 
 export function undo() {
-  const it = app.HIST.pop();
-  if (!it || busy) return;
-  delete app.S.sw[it.code];
+  if (busy || !app.HIST.length) return;
+  const { it, prev } = app.HIST.pop();
+  if (prev) app.S.sw[it.code] = prev;
+  else delete app.S.sw[it.code];
   app.UI.cat = it.cat;
   (app.Q[it.cat] || (app.Q[it.cat] = [])).unshift(it);
   save();
   renderSwipe();
 }
 
-// Bring back everything disliked in the current photo deck.
+// Show the disliked photos of this deck once more. Nothing is erased: a photo keeps its dislike
+// unless it is swiped the other way now.
 export function again() {
-  const cat = app.UI.cat;
-  for (const [k, x] of Object.entries(app.S.sw)) if (x[0] < 0 && catOf(k) === cat) delete app.S.sw[k];
-  delete app.Q[cat];
-  save();
+  const cat = app.UI.cat, q = againQueue(cat);
+  if (!q.length) { toast('Відхилених фото немає'); return; }
+  app.Q[cat] = q;
   renderSwipe();
 }
 
-function bindDrag(card) {
-  let sx = 0, sy = 0, dx = 0, dy = 0, on = false;
+function bindDrag(card, it) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, t0 = 0, on = false;
   const st = { like: card.querySelector('.stamp.like'), nope: card.querySelector('.stamp.nope'), sup: card.querySelector('.stamp.sup') };
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const paint = () => {
@@ -122,7 +122,7 @@ function bindDrag(card) {
   };
   card.addEventListener('pointerdown', (e) => {
     if (busy || e.button > 0) return;
-    on = true; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+    on = true; sx = e.clientX; sy = e.clientY; dx = dy = 0; t0 = Date.now();
     card.setPointerCapture(e.pointerId);
     card.style.transition = 'none'; card.style.animation = 'none';
   });
@@ -136,7 +136,11 @@ function bindDrag(card) {
     if (!on) return;
     on = false;
     const lim = Math.min(110, card.offsetWidth * 0.26);
-    if (dx > lim) commit(1);
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && Date.now() - t0 < 450) { // a tap, not a drag: look closer
+      card.style.transform = '';
+      paint();
+      openViewer(it);
+    } else if (dx > lim) commit(1);
     else if (dx < -lim) commit(-1);
     else if (dy < -110 && Math.abs(dx) < 90) commit(2);
     else { card.style.transition = 'transform .3s cubic-bezier(.2,.9,.3,1.25)'; card.style.transform = ''; dx = dy = 0; paint(); }

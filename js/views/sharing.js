@@ -1,7 +1,8 @@
-// Share screen: message with a code, opening someone's code, published tastes.
+// Share screen: message with a link to the results, opening someone's results, backup of the ratings.
 import { app, save } from '../state.js';
 import { decode } from '../catalog.js';
 import { shareText, unpack } from '../share.js';
+import { saveBackup, restoreBackup, ratingCount, unsaved, persisted, isInstalled, isIOS } from '../backup.js';
 import { $, esc, pl, rid, now, toast } from '../util.js';
 import { IC } from './icons.js';
 import { openSheet, sheetHead } from './sheet.js';
@@ -25,18 +26,19 @@ export function initShare() {
   });
   $('#sh-open').addEventListener('click', async () => {
     const box = $('#sh-in');
-    try {
-      const p = await unpack(box.value);
-      const fr = { id: rid(8), name: p.n || 'Без імені', t: now(), p };
-      const same = JSON.stringify(p);
-      app.S.friends = [fr, ...app.S.friends.filter((x) => JSON.stringify(x.p) !== same)].slice(0, 20);
-      save();
-      box.value = '';
-      renderFriends();
-      openFriend(fr.p, fr.name);
-    } catch (e) {
-      toast(e.message === 'old' ? 'Цей браузер не відкриває стиснений код: онови його' : 'У тексті не знайдено коду смаків');
-    }
+    if (await openCode(box.value)) box.value = '';
+  });
+  $('#sh-backup').addEventListener('click', async (e) => {
+    if (e.target.closest('#bk-save') && await saveBackup()) renderBackup();
+  });
+  $('#sh-backup').addEventListener('change', async (e) => {
+    const f = e.target.closest('#bk-file')?.files?.[0];
+    if (!f) return;
+    e.target.value = '';
+    const added = await restoreBackup(f);
+    if (added < 0) return;
+    toast(added ? `Відновлено: ${pl(added, 'нова оцінка', 'нові оцінки', 'нових оцінок')}` : 'Усі оцінки з копії вже були тут');
+    app.hooks.refreshAll?.();
   });
   $('#sh-friends').addEventListener('click', (e) => {
     const v = e.target.closest('[data-fr]'), d = e.target.closest('[data-frdel]');
@@ -45,42 +47,57 @@ export function initShare() {
   });
 }
 
+// Results from a pasted message or an opened link: kept in the list and shown at once.
+export async function openCode(text) {
+  try {
+    const p = await unpack(text);
+    const fr = { id: rid(8), name: p.n || 'Без імені', t: now(), p };
+    const same = JSON.stringify(p);
+    app.S.friends = [fr, ...app.S.friends.filter((x) => JSON.stringify(x.p) !== same)].slice(0, 20);
+    save();
+    renderFriends();
+    openFriend(fr.p, fr.name);
+    return true;
+  } catch (e) {
+    toast(e.message === 'old' ? 'Цей браузер не відкриває стиснений код: онови його' : 'У тексті не знайдено коду смаків');
+    return false;
+  }
+}
+
 async function fillText() {
   $('#sh-text').value = (await shareText()) || 'Ще немає оцінок. Посвайпай трохи, і тут з’явиться повідомлення з результатами.';
 }
 
-function renderLive() {
-  const el = $('#sh-live'), C = app.cloud;
-  if (!C.db) {
-    el.innerHTML = `<h3>Спільний доступ</h3><p class="note">${window.claude?.use && C.status === 'wait' ? 'Підключення…' : 'У цьому перегляді немає спільного сховища.'} Оцінки зберігаються на цьому пристрої, а поділитись ними можна повідомленням вище.</p>`;
-    return;
-  }
-  if (!C.uid || C.canWrite === false || C.blocked || C.pubBlocked) {
-    el.innerHTML = `<h3>Спільний доступ</h3><p class="note">Опубліковані смаки інших видно нижче, але твій рівень доступу не дозволяє публікувати свої. Власник застосунку може дати роль «Редактор» у меню «Поділитись» на claude.ai. Або надішли результати повідомленням.</p>`;
-    return;
-  }
-  const when = C.pubAt ? new Date(C.pubAt).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) : '';
-  el.innerHTML = `<h3>Спільний доступ</h3><label class="tog"><input type="checkbox" id="sh-pub" ${app.S.pub ? 'checked' : ''}> Показувати мої смаки всім, хто відкриває цей застосунок</label>` +
-    `<p class="note">${app.S.pub ? (when ? `Опубліковано, оновлено о ${when}.` : 'Публікується…') : 'Зараз твої смаки бачиш лише ти.'} Опубліковані смаки бачать усі, хто має доступ до застосунку, і вони оновлюються після свайпів.</p>`;
-  el.querySelector('#sh-pub').addEventListener('change', (e) => { app.S.pub = e.target.checked; save(); renderLive(); });
+// Ratings live only in this browser: a backup file, and how to keep the browser from clearing them.
+async function renderBackup() {
+  const el = $('#sh-backup'), n = ratingCount(), risk = unsaved(), bk = app.S.bk;
+  const when = bk?.t ? new Date(bk.t * 1000).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }) : '';
+  const state = !n ? 'Оцінок ще немає.'
+    : !bk ? `${pl(n, 'оцінка', 'оцінки', 'оцінок')}, копії ще не було.`
+    : risk ? `Остання копія: ${when}. Відтоді нових оцінок: ${risk}.`
+    : `Остання копія: ${when}, у ній усі оцінки.`;
+  const tip = isInstalled() ? ''
+    : isIOS() ? '<p class="note">Додай «Смаки» на початковий екран (Safari → кнопка «Поділитися» → «На початковий екран»): тоді iPhone не стиратиме оцінки, навіть якщо довго не відкривати застосунок.</p>'
+    : '<p class="note">Додай «Смаки» на головний екран (меню браузера → «Додати на головний екран» або «Установити застосунок»): так оцінки зберігаються надійніше і застосунок відкривається одним дотиком.</p>';
+  el.innerHTML = `<h3>Копія оцінок</h3><p class="ptext small">${esc(state)}</p>` +
+    `<p class="note">Оцінки зберігаються лише в цьому браузері. Копія: файл з усіма лайками, дизлайками і своїми добірками. Збережи його у «Файли» або надішли собі в месенджер, а на новому телефоні відкрий через «Відновити з копії».</p>` +
+    `<div class="row"><button class="btn" id="bk-save">Зберегти копію</button><label class="btn ghost filebtn">Відновити з копії<input type="file" id="bk-file" accept=".json,application/json"></label></div>` +
+    tip + ((await persisted()) ? '<p class="note">Браузер пообіцяв не стирати дані цього сайту.</p>' : '');
 }
 
 export function renderFriends() {
   const box = $('#sh-friends');
-  rows = [
-    ...app.LIVE.taste.map((x) => ({ k: 'l:' + x.id, name: app.PN[x.id] || x.p.n || 'Без імені', p: x.p, live: true })),
-    ...app.S.friends.map((f) => ({ k: 'f:' + f.id, name: f.name, p: f.p, live: false })),
-  ];
+  rows = app.S.friends.map((f) => ({ k: 'f:' + f.id, name: f.name, p: f.p }));
   box.innerHTML = rows.length
-    ? rows.map((r) => `<div class="fr"><span class="av">${esc((r.name[0] || '?').toUpperCase())}</span><div><b>${esc(r.name)}</b><small>${esc(Object.values(r.p.c).map((c) => c.t).join(', ') || 'Без оцінок')}${r.live ? ' · спільний доступ' : ' · з повідомлення'}</small></div><button class="btn ghost" data-fr="${esc(r.k)}">Переглянути</button>${r.live ? '' : `<button class="x" data-frdel="${esc(r.k)}" aria-label="Прибрати зі списку">${IC.x}</button>`}</div>`).join('')
-    : `<p class="note">${app.LIVE.slow ? 'Спільні дані поки недоступні. ' : ''}Тут з’являться смаки, якими з тобою поділились.</p>`;
+    ? rows.map((r) => `<div class="fr"><span class="av">${esc((r.name[0] || '?').toUpperCase())}</span><div><b>${esc(r.name)}</b><small>${esc(Object.values(r.p.c).map((c) => c.t).join(', ') || 'Без оцінок')}</small></div><button class="btn ghost" data-fr="${esc(r.k)}">Переглянути</button><button class="x" data-frdel="${esc(r.k)}" aria-label="Прибрати зі списку">${IC.x}</button></div>`).join('')
+    : '<p class="note">Тут з’являться смаки, якими з тобою поділились.</p>';
 }
 
 export function renderShare() {
   const name = $('#sh-name');
   if (document.activeElement !== name) name.value = app.S.name;
   fillText();
-  renderLive();
+  renderBackup();
   renderFriends();
 }
 

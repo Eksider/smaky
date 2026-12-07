@@ -28,9 +28,8 @@ export function pl(n, one, few, many) {
 // Item code: "d<deck>.<item>", e.g. "drings.4eb6f686". Deck ids: built-in catalogs and own decks alike.
 export const CODE_RE = /^d[a-z0-9]{4,12}\.[a-z0-9]{3,12}$/;
 export const CAT_RE = /^d[a-z0-9]{4,12}$/;
-export const PATH_RE = /^data\/[a-z0-9_-]+\/(img|px)\/[a-z0-9_-]+\.(webp|jpe?g|png)$/;
+export const PATH_RE = /^data\/[a-z0-9_-]+\/(img|hd|px)\/[a-z0-9_-]+\.(webp|jpe?g|png)$/;
 export const ID_RE = /^[a-z0-9]{3,12}$/;
-export const BLOB_RE = /^\/_blob\/[^\s"'<>]+$/;
 export const DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 let toastTimer;

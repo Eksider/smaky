@@ -1,4 +1,4 @@
-// Start screen: pick a catalog, make your own from photos, or open a deck someone shared.
+// Start screen: pick a catalog or make your own from photos.
 import { app } from '../state.js';
 import { artOf } from '../catalog.js';
 import { stats } from '../engine.js';
@@ -28,10 +28,5 @@ export function renderCats() {
   for (const d of app.S.decks) h += tile('d' + d.id, deckArt(d), d.name, shown(d) ? meta('d' + d.id, shown(d)) : 'Додай фото', d.id);
   h += `<div class="tw"><button class="tile add" id="addDeck"><span class="ta">${IC.plus}</span><span class="tb"><b>Своя категорія</b><small>Квіти, одяг, будь-що: зі своїх фото</small></span></button></div></div>`;
   if (!app.BUILTIN.size) h += '<p class="note">Каталог фото не завантажився. Онови сторінку.</p>';
-  const rem = [...app.REMOTE.values()];
-  if (rem.length) {
-    h += `<h3 class="sec">Добірки від інших</h3><div class="tiles">` +
-      rem.map((d) => tile('d' + d.id, deckArt(d), d.name, `${app.PN[d.owner] || 'Інша людина'} · ${pl(shown(d), 'фото', 'фото', 'фото')}`)).join('') + '</div>';
-  }
   $('#v-cats .pad').innerHTML = h;
 }

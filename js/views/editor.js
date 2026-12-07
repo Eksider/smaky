@@ -1,4 +1,4 @@
-// Own category editor: name, photos from the gallery, captions and tags, sharing.
+// Own category editor: name, photos from the gallery, captions and tags. Photos stay on this device.
 import { app, save, DEFAULT_CAT } from '../state.js';
 import { esc, rid, now, clone, toast } from '../util.js';
 import { IC } from './icons.js';
@@ -17,33 +17,21 @@ async function toCanvas(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// Uploaded to the artifact's asset store when allowed (others can then see it), else kept on this device.
+// Kept in the saved state as a JPEG data URL, small enough for many photos.
 async function addPhoto(file) {
-  const A = app.cloud.assets;
-  if (A) {
-    try {
-      const cv = await toCanvas(file, 1280);
-      const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.85));
-      const res = await A.upload(blob);
-      if (res?.id) return '/_blob/' + res.id;
-    } catch { /* fall back to a local copy */ }
-  }
   return (await toCanvas(file, 900)).toDataURL('image/jpeg', 0.8);
 }
 
 export function openDeckEditor(deckId) {
   const src = deckId ? app.S.decks.find((d) => d.id === deckId) : null;
-  const D = src ? clone(src) : { id: rid(8), name: '', items: [], shared: false, t: 0 };
-  const C = app.cloud;
-  const canShare = !!(C.db && C.uid && C.assets && C.canWrite !== false && !C.blocked && !C.pubBlocked);
+  const D = src ? clone(src) : { id: rid(8), name: '', items: [], t: 0 };
 
   openSheet(`${sheetHead(src ? 'Змінити категорію' : 'Своя категорія')}
     <label class="f" for="de-name">Назва</label>
     <input type="text" id="de-name" maxlength="40" placeholder="Наприклад, сережки або сумки" value="${esc(D.name)}">
     <div class="row"><label class="btn filebtn">${IC.plus} Додати фото<input type="file" id="de-file" accept="image/*" multiple></label><span class="note" id="de-st" style="margin:0"></span></div>
-    <p class="note">Підпис і мітки через кому (наприклад: срібло, мінімалізм) допомагають скласти профіль смаку.${C.assets ? '' : ' Фото зберігаються лише на цьому пристрої.'}</p>
+    <p class="note">Підпис і мітки через кому (наприклад: срібло, мінімалізм) допомагають скласти профіль смаку. Фото зберігаються лише на цьому пристрої, і вони потрапляють у копію оцінок.</p>
     <div class="de-grid" id="de-grid"></div>
-    ${canShare ? `<label class="tog"><input type="checkbox" id="de-share" ${D.shared ? 'checked' : ''}> Показати цю добірку всім, хто відкриває застосунок</label>` : ''}
     <div class="row" style="margin-top:18px">${src ? '<button class="btn warn" id="de-del">Видалити</button>' : ''}<span class="grow"></span><button class="btn ghost" data-close>Скасувати</button><button class="btn" id="de-save">Зберегти</button></div>`, (el) => {
     const grid = el.querySelector('#de-grid');
     const draw = () => {
@@ -77,8 +65,6 @@ export function openDeckEditor(deckId) {
     });
     el.querySelector('#de-save').addEventListener('click', () => {
       D.name = el.querySelector('#de-name').value.trim().slice(0, 40) || 'Моя добірка';
-      const sh = el.querySelector('#de-share');
-      if (sh) D.shared = sh.checked;
       D.t = now();
       const i = app.S.decks.findIndex((d) => d.id === D.id);
       if (i >= 0) app.S.decks[i] = D; else app.S.decks.push(D);
@@ -93,7 +79,7 @@ export function openDeckEditor(deckId) {
       app.S.decks = app.S.decks.filter((d) => d.id !== D.id);
       for (const k of Object.keys(app.S.sw)) if (k.startsWith('d' + D.id + '.')) delete app.S.sw[k];
       delete app.Q['d' + D.id];
-      app.HIST = app.HIST.filter((x) => x.cat !== 'd' + D.id);
+      app.HIST = app.HIST.filter((x) => x.it.cat !== 'd' + D.id);
       if (app.UI.cat === 'd' + D.id) app.UI.cat = DEFAULT_CAT;
       save();
       app.hooks.go('cats');

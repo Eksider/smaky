@@ -1,7 +1,7 @@
-// Results as a compact code that fits in a chat message, and back.
+// Results as a compact code that fits in a chat message (inside a link to the site), and back.
 import { app, cleanPayload } from './state.js';
 import { stats, profile, allCats } from './engine.js';
-import { BLOB_RE, pl } from './util.js';
+import { pl } from './util.js';
 
 export function payload() {
   const c = {}, ph = {};
@@ -15,11 +15,8 @@ export function payload() {
       s: st.likes.filter((x) => x.v === 2).slice(0, 40).map((x) => x.code),
       k: st.n,
     };
-    if (!app.BUILTIN.has(k.slice(1))) { // own decks: photo link and caption travel with the code
-      for (const x of st.likes.slice(0, 120)) {
-        const p = x.it.photo || {};
-        ph[x.code] = [BLOB_RE.test(p.src || '') ? p.src : '', (p.label || '').slice(0, 60)];
-      }
+    if (!app.BUILTIN.has(k.slice(1))) { // own decks: the photos stay on this phone, their captions travel with the code
+      for (const x of st.likes.slice(0, 120)) ph[x.code] = ['', (x.it.photo?.label || '').slice(0, 60)];
     }
   }
   return { v: 1, n: (app.S.name || '').slice(0, 40), c, ph };
@@ -73,6 +70,15 @@ export async function shareText() {
   if (!cats.length) return '';
   const lines = [`Мої смаки${p.n ? ' — ' + p.n : ''}`];
   for (const c of cats) lines.push(`${c.t}: ${c.p || 'профіль ще формується'} (${pl(c.l.length + c.s.length, 'вподобання', 'вподобання', 'вподобань')})`);
-  lines.push('', 'Щоб побачити всю колекцію: «Смаки» → Поділитись → Відкрити результати, і встав це повідомлення.', await pack(p));
+  lines.push('', 'Уся колекція з фото тут:', shareLink(await pack(p)));
   return lines.join('\n');
+}
+
+// The site's address with the results after #r=. The part after # never reaches the server.
+export const shareLink = (code) => location.origin + location.pathname + '#r=' + code;
+
+// A results code in the address the page was opened with, or ''.
+export function linkCode() {
+  const m = location.hash.match(/^#r=(SMK1z?\.[A-Za-z0-9_-]{8,})/);
+  return m ? m[1] : '';
 }

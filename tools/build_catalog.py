@@ -10,10 +10,15 @@ extracted. Items repeated across sources (same store + sku, or the same
 picture) are kept once, so more archives can simply be added and the
 catalog rebuilt: ids stay the same, saved swipes keep working.
 
-Writes <out>/catalog.json and <out>/img/<id>.webp (square, white background).
+Writes <out>/catalog.json, <out>/img/<id>.webp (720px square, white background)
+and <out>/hd/<id>.webp (up to 1440px, opened when a photo is zoomed; only when the
+shop's picture is big enough to show more detail).
 Hand-checked tags live in <out>/manual.json and are merged in on every build:
-add / drop (tags), metal, label, skip, and eye (stone size, stone shape, width
-and look tagged from the photo; they replace what the shop's name suggested).
+add / drop (tags), metal, label, skip, gone (shop page removed, set by
+tools/check_links.py: no shop link),
+and eye (stone size, stone shape, width and look tagged from the photo; they
+replace what the shop's name suggested). Items without eye tags are listed at
+the end: tag them with tools/eye_tags.py.
 """
 import argparse
 import colorsys
@@ -29,7 +34,9 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 60_000_000
-SIZE = 720
+SIZE = 720   # card and grid pictures
+HD = 1440    # zoomed photo, made only from shop pictures at least HD_MIN wide
+HD_MIN = 1000
 
 STORES = {'zarina': 'Zarina', 'zolotiyvik': 'Золотий Вік', 'aurum': 'Aurum', 'ukrzoloto': 'Ukrzoloto', 'sova': 'SOVA'}
 
@@ -185,6 +192,7 @@ def sources(paths):
 
 
 def square(raw):
+    """The ring on a white square, at the shop picture's own resolution."""
     im = Image.open(io.BytesIO(raw))
     im = ImageOps.exif_transpose(im)
     if im.mode in ('RGBA', 'LA', 'P'):
@@ -209,7 +217,7 @@ def square(raw):
     else:  # photo with its own background: centre square
         side = min(w, h)
         im = im.crop(((w - side) // 2, (h - side) // 2, (w - side) // 2 + side, (h - side) // 2 + side))
-    return im.resize((SIZE, SIZE), Image.LANCZOS)
+    return im
 
 
 STONE_WORDS = ['діамант', 'фіаніт', 'перл', 'камін', 'камен'] + [s for s, _ in STONES]
@@ -241,14 +249,16 @@ def main():
     ap.add_argument('--id', default='rings')
     ap.add_argument('--name', default='Каблучки')
     ap.add_argument('--force', action='store_true', help='redo pictures that already exist')
-    ap.add_argument('--pack', type=int, default=2, choices=[1, 2], help='pictures per served file (an artifact holds at most 512 files)')
+    ap.add_argument('--pack', type=int, default=1, choices=[1, 2],
+                    help='pictures per served file: 2 only for hosts with a file limit (a claude.ai artifact holds 512)')
     a = ap.parse_args()
     out = Path(a.out)
     (out / 'img').mkdir(parents=True, exist_ok=True)
+    (out / 'hd').mkdir(exist_ok=True)
     manual_path = out / 'manual.json'
     manual = json.loads(manual_path.read_text('utf-8')) if manual_path.exists() else {}
 
-    items, seen_key, seen_img, seen_url = [], set(), set(), {}
+    items, seen_key, seen_img, seen_url, no_eye = [], set(), set(), {}, []
     for label, read_csv, read_img in sources(a.src):
         rows = list(csv.DictReader(io.StringIO(read_csv().decode('utf-8-sig'))))
         added = 0
@@ -273,9 +283,17 @@ def main():
             m = manual.get(iid, {})
             if m.get('skip'):
                 continue
-            dst = out / 'img' / f'{iid}.webp'
-            if a.force or not dst.exists():
-                square(raw).save(dst, 'WEBP', quality=80, method=6)
+            dst, hd = out / 'img' / f'{iid}.webp', out / 'hd' / f'{iid}.webp'
+            if a.force or not dst.exists() or not hd.exists():
+                full = None
+                if a.force or not dst.exists():
+                    full = square(raw)
+                    full.resize((SIZE, SIZE), Image.LANCZOS).save(dst, 'WEBP', quality=80, method=6)
+                if a.force or not hd.exists():
+                    full = full or square(raw)
+                    if full.size[0] >= HD_MIN:
+                        side = min(HD, full.size[0])
+                        full.resize((side, side), Image.LANCZOS).save(hd, 'WEBP', quality=78, method=5)
             price = int(float(r.get('price_uah') or 0))
             old = int(float(r.get('old_price_uah') or 0))
             tags = auto_tags(r['name'])
@@ -319,21 +337,26 @@ def main():
             items.append({
                 'id': iid, 'n': len(items) + 1, 'src': f'{out.as_posix()}/img/{iid}.webp',
                 'label': title, 'price': price, 'old': old if old > price else 0,
-                'store': STORES.get(store, store.title()), 'url': r.get('url', '') if r.get('url', '').startswith('https://') else '',
+                'store': STORES.get(store, store.title()),
+                'url': r.get('url', '') if r.get('url', '').startswith('https://') and not m.get('gone') else '',
                 'tags': tags,
             })
+            if hd.exists():
+                items[-1]['hd'] = f'{out.as_posix()}/hd/{iid}.webp'
+            if not eye:
+                no_eye.append(items[-1]['n'])
             added += 1
         print(f'{label}: {added} new of {len(rows)}')
 
     keep = {f'{x["id"]}.webp' for x in items}
-    for f in (out / 'img').glob('*.webp'):
+    for f in [*(out / 'img').glob('*.webp'), *(out / 'hd').glob('*.webp')]:
         if f.name not in keep:
             f.unlink()
-    # Two pictures side by side in one file: the page shows one half (object-position), and the artifact
-    # stays under its 512-file limit. Single pictures in img/ remain the build cache.
+    # --pack 2: two pictures side by side in one file, the page shows one half (object-position).
+    # Only for hosts that limit the number of files; single pictures in img/ are served otherwise.
     px, keep_px = out / 'px', set()
-    px.mkdir(exist_ok=True)
     if a.pack == 2:
+        px.mkdir(exist_ok=True)
         for i in range(0, len(items) - 1, 2):
             pair = items[i:i + 2]
             name = 'p' + hashlib.sha1('|'.join(x['id'] for x in pair).encode()).hexdigest()[:9]
@@ -349,6 +372,8 @@ def main():
     for f in px.glob('*.webp'):
         if f.name not in keep_px:
             f.unlink()
+    if px.exists() and not any(px.iterdir()):
+        px.rmdir()
     used = {t for x in items for t in x['tags']}
     cat = {
         'id': a.id, 'name': a.name, 'v': 1,
@@ -359,7 +384,13 @@ def main():
     }
     (out / 'catalog.json').write_text(json.dumps(cat, ensure_ascii=False, separators=(',', ':')), 'utf-8')
     served = list(px.glob('*.webp')) + [out / 'img' / f'{x["id"]}.webp' for x in items if '/img/' in x['src']]
-    print(f'{len(items)} items in {len(served)} picture files, {sum(f.stat().st_size for f in served) / 1e6:.1f} MB -> {out}')
+    hds = [out / 'hd' / f'{x["id"]}.webp' for x in items if 'hd' in x]
+    print(f'{len(items)} items in {len(served)} picture files, {sum(f.stat().st_size for f in served) / 1e6:.1f} MB;'
+          f' {len(hds)} zoom pictures, {sum(f.stat().st_size for f in hds) / 1e6:.1f} MB -> {out}')
+    if no_eye:
+        print(f'WARNING: {len(no_eye)} items have no eye tags (stone size and width come from the name only): '
+              f'{", ".join(map(str, no_eye[:40]))}{" ..." if len(no_eye) > 40 else ""}')
+        print(f'  python -I tools/eye_tags.py sheets {out} <folder>   then   python -I tools/eye_tags.py merge {out} <codes.txt>')
 
 
 if __name__ == '__main__':

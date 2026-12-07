@@ -14,7 +14,8 @@ function readCatalog(c, meta) {
   const items = (Array.isArray(c?.items) ? c.items : []).map((x) => ({
     id: str(x?.id, 12),
     src: PATH_RE.test(x?.src) ? x.src : '',
-    pos: x?.pos === 0 || x?.pos === 1 ? x.pos : null, // half of a two-picture file, or null for a file of its own
+    pos: x?.pos === 0 || x?.pos === 1 ? x.pos : null, // half of a two-picture file (build --pack 2), or null for a file of its own
+    hd: PATH_RE.test(x?.hd) ? x.hd : '', // bigger picture for the zoomed view, when the shop's photo had the detail
     label: str(x?.label, 90),
     store: str(x?.store, 40),
     url: /^https:\/\/[^\s"'<>]+$/.test(x?.url || '') ? x.url : '',
@@ -57,7 +58,7 @@ export function artOf(it) {
   if (!it?.photo) return '<div class="mono"><span>?</span></div>';
   const { src, label, pos } = it.photo;
   const alt = esc(label || 'Фото');
-  // Catalog pictures come two to a file: a square window shows the left or the right half.
+  // Catalog pictures built with --pack 2 come two to a file: a square window shows the left or the right half.
   if (src && it.deck?.builtin && pos != null) return `<span class="prw"><span class="prq"><img${pos ? ' class="r"' : ''} src="${esc(src)}" alt="${alt}" loading="lazy" draggable="false"></span></span>`;
   if (src) return `<img${it.deck?.builtin ? ' class="pr"' : ''} src="${esc(src)}" alt="${alt}" loading="lazy" draggable="false">`;
   return `<div class="mono"><span>${esc((label || '?')[0].toUpperCase())}</span><small>${esc(label || 'Фото лише на пристрої автора')}</small></div>`;

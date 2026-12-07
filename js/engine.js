@@ -58,7 +58,7 @@ export function nextItem(cat, ex) {
 
 export function ensureQueue(cat) {
   const q = app.Q[cat] || (app.Q[cat] = []);
-  for (let i = q.length - 1; i >= 0; i--) if (app.S.sw[q[i].code]) q.splice(i, 1);
+  for (let i = q.length - 1; i >= 0; i--) if (app.S.sw[q[i].code] && !q[i].again) q.splice(i, 1);
   const ex = new Set(q.map((x) => x.code));
   while (q.length < 3) {
     const it = nextItem(cat, ex);
@@ -66,6 +66,15 @@ export function ensureQueue(cat) {
     q.push(it); ex.add(it.code);
   }
   return q;
+}
+
+// Disliked photos shown once more, closest to the taste first. Their verdicts stay until swiped again.
+export function againQueue(cat) {
+  const st = stats(cat);
+  return Object.entries(app.S.sw).filter(([code, v]) => v[0] < 0 && catOf(code) === cat)
+    .map(([code]) => decode(code)).filter((it) => it?.photo.src)
+    .map((it) => Object.assign(tag(it, st), { again: true }))
+    .sort((a, b) => b.sc - a.sc);
 }
 
 // Profile: per group (metal, stone, style...) the best-liked tag, like-rate bars, the favourite and a suggestion.
@@ -114,10 +123,6 @@ export function profile(cat) {
 export function allCats() {
   const a = [...app.BUILTIN.values()].map((d) => ({ k: 'd' + d.id, title: d.name, builtin: true }));
   for (const d of app.S.decks) a.push({ k: 'd' + d.id, title: d.name, own: true });
-  for (const d of app.REMOTE.values()) if (!a.some((x) => x.k === 'd' + d.id)) a.push({ k: 'd' + d.id, title: d.name });
-  for (const [id, d] of Object.entries(app.S.cache)) {
-    if (!a.some((x) => x.k === 'd' + id) && Object.keys(app.S.sw).some((c) => c.startsWith('d' + id + '.'))) a.push({ k: 'd' + id, title: d.name });
-  }
   return a;
 }
 
