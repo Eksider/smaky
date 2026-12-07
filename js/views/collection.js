@@ -1,6 +1,6 @@
 // Collection: taste profile with the "ideal" item, liked grid, rejected list, reset.
 import { app, save } from '../state.js';
-import { decode, titleOf, tagsOf, artOf, catOf } from '../catalog.js';
+import { decode, titleOf, artOf, catOf } from '../catalog.js';
 import { stats, profile, allCats, catTitle } from '../engine.js';
 import { $, esc, pl, now, toast } from '../util.js';
 import { openSheet, closeSheet, confirmSheet, sheetHead } from './sheet.js';
@@ -41,7 +41,7 @@ export function openItem(code) {
     ? `<button class="btn ghost" data-v="-1">Прибрати з колекції</button><button class="btn" data-v="${v === 2 ? 1 : 2}">${v === 2 ? 'Зробити звичайним лайком' : 'Супер-лайк'}</button>`
     : `<button class="btn" data-v="1">Повернути в колекцію</button>`;
   const p = it.photo, shop = p.url ? `<a class="btn ghost" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">У магазині${p.store ? ' ' + esc(p.store) : ''} ↗</a>` : '';
-  openSheet(`${sheetHead(esc(titleOf(it)))}<div class="big">${artOf(it)}</div><div class="tags" style="max-height:none;margin-bottom:16px">${tagsOf(it).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div><div class="row">${btns}${shop}</div>`, (el) => {
+  openSheet(`${sheetHead(esc(titleOf(it)))}<div class="big">${artOf(it)}</div><div class="row">${btns}${shop}</div>`, (el) => {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-v]');
       if (!b) return;

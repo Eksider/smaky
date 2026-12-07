@@ -11,7 +11,9 @@ picture) are kept once, so more archives can simply be added and the
 catalog rebuilt: ids stay the same, saved swipes keep working.
 
 Writes <out>/catalog.json and <out>/img/<id>.webp (square, white background).
-Hand-checked tags live in <out>/manual.json and are merged in on every build.
+Hand-checked tags live in <out>/manual.json and are merged in on every build:
+add / drop (tags), metal, label, skip, and eye (stone size, stone shape, width
+and look tagged from the photo; they replace what the shop's name suggested).
 """
 import argparse
 import colorsys
@@ -34,15 +36,22 @@ STORES = {'zarina': 'Zarina', 'zolotiyvik': 'Золотий Вік', 'aurum': 'A
 # tag -> group; the order of groups is the order of bars in the taste profile
 GROUPS = {
     'Метал': ['срібло', 'біле золото', 'червоне золото', 'жовте золото', 'комбіноване золото', 'кераміка'],
-    'Камінь': ['діаманти', 'фіаніти', 'перли', 'кольоровий камінь', 'без каміння'],
+    'Розмір каменю': ['велике каміння', 'середнє каміння', 'дрібне каміння', 'без каміння'],
+    'Камінь': ['діаманти', 'фіаніти', 'перли', 'кольоровий камінь'],
     'Колір каменю': ['прозорий', 'синій', 'зелений', 'червоний', 'рожевий', 'фіолетовий', 'чорний', 'жовтий', 'бурштиновий', 'перламутровий',
                      'різнокольоровий'],
+    'Форма каменю': ['круглий камінь', 'овальний камінь', 'камінь-крапля', 'квадратний камінь', 'прямокутний камінь', 'камінь-маркіз',
+                     'камінь-серце'],
+    'Ширина': ['тонка', 'середня ширина', 'масивна'],
     'Тип': ['обручка', 'каблучка', 'печатка', 'фалангова', 'на заручини'],
-    'Стиль': ['тонка', 'масивна', 'гладка класика', 'доріжка', 'солітер', 'ореол', 'кластер', 'паве', 'ажурна', 'переплетення', 'геометрія',
-              'фактурна', 'фігурна', 'серце', 'змія', 'квіти й листя', 'ланцюжок', 'підвіс', 'рухливі елементи', 'емаль', 'алмазна грань',
-              'відкрита', 'вінтаж', 'етно'],
+    'Оправа': ['солітер', 'ореол', 'доріжка', 'паве', 'кластер'],
+    'Форма': ['гладка класика', 'переплетення', 'геометрія', 'ажурна', 'відкрита', 'фігурна', 'серце', 'змія', 'квіти й листя', 'ланцюжок'],
+    'Оздоблення': ['фактурна', 'алмазна грань', 'емаль', 'підвіс', 'рухливі елементи'],
+    'Характер': ['мінімалізм', 'ефектна', 'вінтаж', 'етно'],
 }
 GROUP_OF = {t: g for g, ts in GROUPS.items() for t in ts}
+# Tagged by eye from the photo (manual.json "eye"): these groups replace what the name suggested.
+EYE_GROUPS = {'Розмір каменю', 'Форма каменю', 'Ширина'}
 
 STONES = [  # name stem -> colour
     ('топаз', 'синій'), ('сапфір', 'синій'), ('лазурит', 'синій'), ('смарагд', 'зелений'), ('рубін', 'червоний'),
@@ -283,9 +292,15 @@ def main():
             for t in m.get('add', []):
                 if t not in tags:
                     tags.append(t)
-            if not any(GROUP_OF.get(t) == 'Камінь' for t in tags):
+            eye = m.get('eye', [])
+            if eye:  # stone size, stone shape and width as the photo shows them
+                kept = [t for t in tags if GROUP_OF.get(t) not in EYE_GROUPS]
+                tags = kept + [t for t in eye if t not in kept]
+                if 'без каміння' in tags and any(GROUP_OF.get(t) == 'Камінь' for t in tags):
+                    tags[tags.index('без каміння')] = 'дрібне каміння'  # the shop lists stones too small to see in the photo
+            elif not any(GROUP_OF.get(t) == 'Камінь' for t in tags):
                 tags.append('без каміння')
-            elif len([t for t in tags if GROUP_OF.get(t) == 'Камінь']) > 1 and 'без каміння' in tags:
+            elif any(GROUP_OF.get(t) == 'Камінь' for t in tags) and 'без каміння' in tags:
                 tags.remove('без каміння')
             if 'без каміння' in tags:
                 tags = [t for t in tags if GROUP_OF.get(t) != 'Колір каменю']
@@ -337,7 +352,7 @@ def main():
     used = {t for x in items for t in x['tags']}
     cat = {
         'id': a.id, 'name': a.name, 'v': 1,
-        'hide': [], 'quiet': ['каблучка', 'прозорий', 'без каміння'],  # learned from, not printed on the card
+        'quiet': ['каблучка', 'прозорий'],  # learned from, left out of the taste profile
         'groups': {t: g for t, g in GROUP_OF.items() if t in used},
         'order': list(GROUPS),
         'items': items,

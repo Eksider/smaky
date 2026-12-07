@@ -1,16 +1,16 @@
 // The swipe deck: drag or buttons, undo, progress and a live taste panel on wide screens.
 import { app, findDeck, save, DEFAULT_CAT } from '../state.js';
-import { titleOf, tagsOf, artOf, catOf } from '../catalog.js';
-import { stats, ensureQueue, allCats, profile } from '../engine.js';
+import { titleOf, artOf, catOf } from '../catalog.js';
+import { stats, ensureQueue, allCats } from '../engine.js';
 import { $, esc, pl, now, clone, reduceMotion } from '../util.js';
-import { miniHTML, barsHTML } from './parts.js';
+import { miniHTML } from './parts.js';
 
 let busy = false;
 const STAMPS = '<span class="stamp like">Подобається</span><span class="stamp nope">Не моє</span><span class="stamp sup">Супер</span>';
 
 function cardInner(it) {
   return `<div class="art">${artOf(it)}${it.match ? '<span class="match">Під твій смак</span>' : ''}</div>` +
-    `<div class="cap"><h3>${esc(titleOf(it))}</h3><div class="tags">${tagsOf(it).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>`;
+    `<div class="cap"><h3>${esc(titleOf(it))}</h3></div>`; // no tags while choosing: they would steer the eye
 }
 
 export function renderChips() {
@@ -59,8 +59,9 @@ export function renderDeck() {
 export function renderSide() {
   const el = $('#sw-side');
   if (innerWidth < 900) { el.innerHTML = ''; return; }
-  const pr = profile(app.UI.cat), recent = pr.st.likes.slice().sort((a, b) => b.t - a.t).slice(0, 6);
-  el.innerHTML = `<div class="panel"><h3>Твій смак зараз</h3><p class="ptext">${esc(pr.text || 'Ще формується: кожен свайп додає точності')}</p>${barsHTML(pr, true)}</div>` +
+  // Taste tags are kept for the results (Колекція): next to the photos they would steer the choice.
+  const recent = stats(app.UI.cat).likes.slice().sort((a, b) => b.t - a.t).slice(0, 6);
+  el.innerHTML = `<div class="panel"><h3>Твій смак</h3><p class="ptext">Обирай серцем: що саме тобі подобається, покаже розділ «Колекція».</p></div>` +
     (recent.length ? `<div class="panel"><h3>Останні вподобання</h3><div class="grid g3">${recent.map((x) => miniHTML(x.it, x.v === 2)).join('')}</div></div>` : '');
 }
 

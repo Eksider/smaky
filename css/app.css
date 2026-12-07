@@ -94,8 +94,7 @@ h3{font:600 24px/1.15 var(--serif);margin:0 0 8px}
 .art>svg,.art>img,.art>.mono{position:absolute;inset:0;width:100%;height:100%}
 .art>img{object-fit:cover;-webkit-user-drag:none}
 .cap{padding:12px 18px 16px;flex:none}
-.cap h3{font:600 23px/1.12 var(--serif);margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tags{display:flex;flex-wrap:wrap;gap:6px;max-height:58px;overflow:hidden}
+.cap h3{font:600 23px/1.12 var(--serif);margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Shop photos: the whole ring on white, never cropped */
 img.pr{object-fit:contain!important;background:#fff}
 .card .art:has(>img.pr){background:#fff}
@@ -105,7 +104,6 @@ img.pr{object-fit:contain!important;background:#fff}
 .prq>img.r{object-position:100% 50%}
 .sugg{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .sugg b{display:block;font-size:14px;color:var(--sup)}.sugg small{display:block;margin-top:3px;color:#cbb2bb;font-size:14px}
-.tag{font-size:13px;padding:3px 10px;border-radius:999px;background:#ecdcd5;color:#5b3a47;white-space:nowrap}
 .match{position:absolute;top:14px;left:14px;font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(43,21,32,.86);color:var(--sup)}
 .stamp{position:absolute;top:26px;padding:6px 14px;border:3px solid;border-radius:12px;font:700 27px/1 var(--serif);opacity:0;pointer-events:none;background:rgba(247,239,234,.75)}
 .stamp.like{left:22px;color:#d6456b;transform:rotate(-12deg)}
@@ -126,7 +124,7 @@ img.pr{object-fit:contain!important;background:#fff}
 .empty{position:absolute;inset:0;max-width:440px;margin:0 auto;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px;border:1px dashed var(--line);border-radius:28px}
 .sw-side{display:none}
 @media(min-width:900px){.sw-side{display:block;overflow:auto;padding:46px 0 10px}}
-@media(max-height:600px){.cap{padding:8px 14px 10px}.cap h3{font-size:21px;margin-bottom:5px}.tags{max-height:28px}.act{width:54px;height:54px}.act.sup{width:46px;height:46px}}
+@media(max-height:600px){.cap{padding:8px 14px 10px}.cap h3{font-size:21px;margin-bottom:0}.act{width:54px;height:54px}.act.sup{width:46px;height:46px}}
 
 /* collection */
 .prof{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:22px;background:var(--bg2);border:1px solid var(--line);border-radius:24px;padding:16px;margin:12px 0 26px}

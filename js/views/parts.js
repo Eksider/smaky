@@ -12,12 +12,12 @@ export function miniHTML(it, sup, clickable = true) {
 }
 
 // Like-rate rows per feature: "Рожеве золото ███░ 4 з 5".
-export function barsHTML(pr, compact) {
-  const groups = pr.bars.slice(0, compact ? 4 : 7);
+export function barsHTML(pr) {
+  const groups = pr.bars;
   if (!groups.length) return '';
   return `<div class="bars">${groups.map((g) =>
     `<div class="battr">${esc(g.n)}</div>` +
-    g.rows.slice(0, compact ? 1 : 2).map((r) =>
+    g.rows.slice(0, 2).map((r) =>
       `<div class="brow"><span>${esc(r.label)}</span><span class="bt"><i style="width:${Math.round(r.rate * 100)}%"></i></span><em>${r.l} з ${r.c}</em></div>`).join('')
   ).join('')}</div>`;
 }

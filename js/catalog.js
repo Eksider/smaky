@@ -24,7 +24,7 @@ function readCatalog(c, meta) {
   return {
     id: meta.id, name: str(c?.name, 40) || meta.id, items, byId: new Map(items.map((x) => [x.id, x])), builtin: true, cover: meta.cover,
     groups, order: Array.isArray(c?.order) ? c.order : [],
-    hide: new Set(Array.isArray(c?.hide) ? c.hide : []), quiet: new Set(Array.isArray(c?.quiet) ? c.quiet : []),
+    quiet: new Set(Array.isArray(c?.quiet) ? c.quiet : []),
   };
 }
 
@@ -50,13 +50,8 @@ export function decode(code) {
 
 export const titleOf = (it) => (it?.photo ? it.photo.label || 'Фото' : 'Варіант');
 
-// Tags printed on a card: obvious defaults (plain ring, clear stone) are learned from but not shown.
+// Tags are never printed next to a photo: they are learned from and shown only in the results (taste profile).
 // Prices are never shown or learned from: the choice is about looks only.
-export function tagsOf(it) {
-  if (!it?.photo) return [];
-  const d = it.deck;
-  return (it.photo.tags || []).filter((t) => !(d?.hide?.has(groupOf(d, t)) || d?.quiet?.has(t)));
-}
 
 export function artOf(it) {
   if (!it?.photo) return '<div class="mono"><span>?</span></div>';
