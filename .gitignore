@@ -1,0 +1,7 @@
+# local tools config
+.claude/
+__pycache__/
+*.pyc
+# single-photo build cache (served photos live in data/rings/px)
+data/rings/img/*
+!data/rings/img/f7e0afb0.webp

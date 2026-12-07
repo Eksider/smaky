@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Смаки</title>
+<meta name="claude:search" content="Смаки — мобільний застосунок, де смаки позначають свайпами по справжніх фото: каталог із семисот каблучок з п’яти українських ювелірних магазинів, а також власні добірки з фото галереї (квіти, одяг, будь-що). Свайп вправо означає подобається, вліво — ні; добірка підлаштовується під метал, камінь і стиль, а колекція і профіль смаку збираються самі. Темний оксамитовий дизайн, фото на білих картках. Схоже на картки зі свайпами або мудборд вподобань, яким можна поділитись.">
+<meta name="theme-color" content="#1d0c15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="19.5" r="8.5" fill="none" stroke="#ecb99f" stroke-width="2.4"/><path d="M11.5 8.2L13.6 5h4.8l2.1 3.2L16 12.6z" fill="#f7efea"/></svg>
+      <h1>Смаки</h1>
+    </div>
+    <div class="sync local" id="sync" aria-live="polite"><i></i><span>На пристрої</span></div>
+  </header>
+
+  <main id="main">
+    <section class="view" id="v-cats"><div class="pad"><h2>Що обираємо сьогодні?</h2></div></section>
+
+    <section class="view" id="v-swipe">
+      <div class="sw">
+        <div class="sw-main">
+          <div class="chips" id="sw-chips" role="toolbar" aria-label="Категорії"></div>
+          <div class="prog" id="sw-prog"></div>
+          <div class="deck" id="deck" aria-live="polite"></div>
+          <div class="acts">
+            <button class="act undo" id="undo" data-act="undo" aria-label="Повернути попередню картку" title="Повернути (Backspace)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+            <button class="act nope" data-act="nope" aria-label="Не подобається" title="Не моє (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <button class="act sup" data-act="sup" aria-label="Супер-лайк" title="Супер-лайк (↑)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></button>
+            <button class="act like" data-act="like" aria-label="Подобається" title="Подобається (→)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.2l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.4L12 21.2z"/></svg></button>
+          </div>
+        </div>
+        <aside class="sw-side" id="sw-side"></aside>
+      </div>
+    </section>
+
+    <section class="view" id="v-coll"><div class="pad"></div></section>
+
+    <section class="view" id="v-share">
+      <div class="pad">
+        <h2>Поділитись смаками</h2>
+        <p class="lead">Надішли результати повідомленням або відкрий ті, що надіслали тобі.</p>
+        <div class="cols">
+          <div>
+            <div class="panel">
+              <h3>Надіслати мої результати</h3>
+              <label class="f" for="sh-name">Ім’я, яке побачить отримувач</label>
+              <input type="text" id="sh-name" maxlength="40" autocomplete="off" placeholder="Наприклад, Оля">
+              <textarea id="sh-text" readonly aria-label="Повідомлення з результатами"></textarea>
+              <div class="row"><button class="btn" id="sh-copy">Скопіювати повідомлення</button></div>
+              <p class="note">Встав його в месенджер. Отримувач відкриває «Смаки», розділ «Поділитись», і вставляє повідомлення в поле «Відкрити результати».</p>
+            </div>
+            <div class="panel" id="sh-live"></div>
+          </div>
+          <div>
+            <div class="panel">
+              <h3>Відкрити результати</h3>
+              <textarea id="sh-in" placeholder="Встав сюди повідомлення з кодом SMK1…" aria-label="Повідомлення з кодом"></textarea>
+              <div class="row"><button class="btn" id="sh-open">Відкрити</button></div>
+            </div>
+            <div class="panel"><h3>Смаки інших</h3><div id="sh-friends"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="nav" aria-label="Розділи">
+    <button data-tab="cats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>Обрати</span></button>
+    <button data-tab="swipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="3.5" width="12" height="16" rx="3" transform="rotate(9 13 11.5)"/><rect x="4.5" y="4.5" width="12" height="16" rx="3" transform="rotate(-6 10.5 12.5)"/></svg><span>Свайпи</span></button>
+    <button data-tab="coll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.2l-1.2-1.1C5.9 14.8 3 12.1 3 8.8 3 6.1 5.1 4 7.7 4c1.6 0 3.2.8 4.3 2 1.1-1.2 2.7-2 4.3-2C18.9 4 21 6.1 21 8.8c0 3.3-2.9 6-7.8 10.3L12 20.2z"/></svg><span>Колекція</span></button>
+    <button data-tab="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg><span>Поділитись</span></button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
