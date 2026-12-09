@@ -60,7 +60,7 @@ export async function openCode(text) {
     openFriend(fr.p, fr.name);
     return true;
   } catch (e) {
-    toast(e.message === 'old' ? 'Цей браузер не відкриває стиснений код: онови його' : 'У тексті не знайдено коду смаків');
+    toast({ old: 'Цей браузер не відкриває стиснений код: онови його', net: 'Не вдалося завантажити результати: перевір інтернет', gone: 'За цим посиланням результатів немає' }[e.message] || 'У тексті не знайдено коду смаків');
     return false;
   }
 }
@@ -76,7 +76,8 @@ async function fillText() {
 // Called straight from a tap. The text is built asynchronously, so it goes to the clipboard as a
 // promise (ClipboardItem): Safari copies only inside the tap itself.
 async function copyMessage() {
-  const textP = shareText();
+  const textP = shareText(true);
+  textP.then(fillText, () => {}); // the box then shows the short link that was just made
   try {
     if (window.ClipboardItem && navigator.clipboard?.write) {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': textP.then((t) => new Blob([t], { type: 'text/plain' })) })]);

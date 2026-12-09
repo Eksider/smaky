@@ -1,0 +1,17 @@
+rules_version = '2';
+// Short links to shared results (js/share.js): anyone may read one result by its id and add a new one,
+// nobody may list, change or delete them. Paste into Firebase console → Firestore → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /r/{id} {
+      allow get: if true;
+      allow list, update, delete: if false;
+      allow create: if id.size() >= 8 && id.size() <= 12
+        && request.resource.data.keys().hasOnly(['d', 't'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 20000
+        && request.resource.data.t == request.time;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
