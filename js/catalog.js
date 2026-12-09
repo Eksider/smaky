@@ -6,6 +6,7 @@ import { esc, PATH_RE, ID_RE } from './util.js';
 // cover: id of the item shown on the start tile.
 export const CATALOGS = [
   { id: 'rings', url: 'data/rings/catalog.json', cover: 'baf7bd5d' },
+  { id: 'zaruchyny', url: 'data/zaruchyny/catalog.json', cover: '3b75299b' },
 ];
 
 const str = (v, n) => String(v ?? '').slice(0, n);

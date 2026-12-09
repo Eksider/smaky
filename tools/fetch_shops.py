@@ -3,6 +3,10 @@ hand-made archives (index.csv + images/), so tools/build_catalog.py can take the
 
 Usage:
     python -I tools/fetch_shops.py --out "D:\\Каблучка\\web" --per-shop 100 --known data/rings/catalog.json
+    python -I tools/fetch_shops.py --kind engagement --out "D:\\Заручини" --per-shop 110 --max-price 0
+
+--kind engagement reads the shops' "for engagement" sections instead of all rings and leaves
+out wedding bands. --max-price 0 takes rings at any price.
 
 Polite by design: one request at a time, a pause between requests (longer where robots.txt asks),
 only catalogue listing pages and the pictures from them. Rings already in the catalog are skipped.
@@ -146,6 +150,16 @@ SHOPS = {
     'sova': ('https://sovajewels.com/ua/koltsa/?page={n}', p_sova, 2.0),
 }
 
+# Engagement rings: each shop's own "for engagement" section, same page layout as the ring catalogue.
+ENGAGEMENT = {
+    'zarina': 'https://zarina.ua/catalog/kolca/obruchalnie?p={n}',
+    'zolotiyvik': 'https://zolotiyvik.ua/ua/kolca/l/tip_izdeliya:pomolvochnye/?p={n}',
+    'aurum': 'https://aurum.in.ua/ua/c/koltsa/f/tip-izdeliya:pomolvochnye/?PAGEN_2={n}',
+    'ukrzoloto': 'https://ukrzoloto.ua/uk/catalog/kabluchky/f/typ-dlia-zaruchyn/?page={n}',
+    'sova': 'https://sovajewels.com/ua/koltsa/f/vid_izdeliya-is-na_zaruchuni/?page={n}',
+}
+BAND = re.compile(r'обручк', re.I)
+
 RING = re.compile(r'каблучк|обручк|перстен|печатк|кільц', re.I)
 SKIP = re.compile(r'чоловіч|дитяч|комплект|набір|сертифікат|подарунков|кольє|сережк|браслет', re.I)
 
@@ -163,8 +177,9 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--per-shop', type=int, default=100)
     ap.add_argument('--shops', default=','.join(SHOPS))
-    ap.add_argument('--max-price', type=int, default=100000)
+    ap.add_argument('--max-price', type=int, default=100000, help='skip dearer rings; 0 means no limit')
     ap.add_argument('--known', help='catalog.json whose rings are skipped')
+    ap.add_argument('--kind', choices=['rings', 'engagement'], default='rings')
     a = ap.parse_args()
 
     known_urls, known_keys = set(), set()
@@ -179,6 +194,8 @@ def main():
 
     for store in a.shops.split(','):
         tmpl, parse, pause = SHOPS[store]
+        if a.kind == 'engagement':
+            tmpl = ENGAGEMENT[store]
         d = root / store
         (d / 'images').mkdir(parents=True, exist_ok=True)
         idx = d / 'index.csv'
@@ -203,7 +220,8 @@ def main():
                 if got >= a.per_shop:
                     break
                 key = norm_sku(store, it['sku'])
-                if (not RING.search(it['name']) or SKIP.search(it['name']) or not it['price'] or it['price'] > a.max_price
+                if (not RING.search(it['name']) or SKIP.search(it['name']) or not it['price'] or (a.max_price and it['price'] > a.max_price)
+                        or (a.kind == 'engagement' and BAND.search(it['name']))
                         or slug(it['url']) in known_urls or key in known_keys):
                     continue
                 raw = get(it['img'], binary=True) or (get(it['img2'], binary=True) if it.get('img2') else None)

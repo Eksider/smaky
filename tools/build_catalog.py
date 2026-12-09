@@ -249,6 +249,8 @@ def main():
     ap.add_argument('--id', default='rings')
     ap.add_argument('--name', default='Каблучки')
     ap.add_argument('--force', action='store_true', help='redo pictures that already exist')
+    ap.add_argument('--strip', default='', help='comma-separated tags every item of this catalog shares anyway '
+                                                '(e.g. "на заручини" for an engagement-only catalog): left out')
     ap.add_argument('--pack', type=int, default=1, choices=[1, 2],
                     help='pictures per served file: 2 only for hosts with a file limit (a claude.ai artifact holds 512)')
     a = ap.parse_args()
@@ -257,6 +259,7 @@ def main():
     (out / 'hd').mkdir(exist_ok=True)
     manual_path = out / 'manual.json'
     manual = json.loads(manual_path.read_text('utf-8')) if manual_path.exists() else {}
+    strip = {t.strip() for t in a.strip.split(',') if t.strip()}
 
     items, seen_key, seen_img, seen_url, no_eye = [], set(), set(), {}, []
     for label, read_csv, read_img in sources(a.src):
@@ -296,7 +299,7 @@ def main():
                         full.resize((side, side), Image.LANCZOS).save(hd, 'WEBP', quality=78, method=5)
             price = int(float(r.get('price_uah') or 0))
             old = int(float(r.get('old_price_uah') or 0))
-            tags = auto_tags(r['name'])
+            tags = [t for t in auto_tags(r['name']) if t not in strip]
             for t in m.get('drop', []):
                 if t in tags:
                     tags.remove(t)
