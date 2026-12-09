@@ -4,9 +4,11 @@ import { esc, PATH_RE, ID_RE } from './util.js';
 
 // Catalogs shipped with the app. To add one: build data/<id>/ with tools/build_catalog.py, then list it here.
 // cover: id of the item shown on the start tile.
+// pin: { itemId: cardNumber } — a photo every viewer meets as that card of the category
+// (or as the next card, if they had already swiped past that number before it was pinned).
 export const CATALOGS = [
   { id: 'rings', url: 'data/rings/catalog.json', cover: 'baf7bd5d' },
-  { id: 'zaruchyny', url: 'data/zaruchyny/catalog.json', cover: '3b75299b' },
+  { id: 'zaruchyny', url: 'data/zaruchyny/catalog.json', cover: '3b75299b', pin: { bb3448a1: 5 } }, // white gold with blue topaz
 ];
 
 const str = (v, n) => String(v ?? '').slice(0, n);
@@ -26,6 +28,7 @@ function readCatalog(c, meta) {
   return {
     id: meta.id, name: str(c?.name, 40) || meta.id, items, byId: new Map(items.map((x) => [x.id, x])), builtin: true, cover: meta.cover,
     groups, order: Array.isArray(c?.order) ? c.order : [],
+    pins: Object.entries(meta.pin || {}).map(([id, pos]) => ({ id, pos })).filter((p) => items.some((x) => x.id === p.id)).sort((a, b) => a.pos - b.pos),
     quiet: new Set(Array.isArray(c?.quiet) ? c.quiet : []),
   };
 }

@@ -47,7 +47,8 @@ function pickSoft(pool, st) {
 export function nextItem(cat, ex) {
   const deck = findDeck(cat.slice(1));
   if (!deck) return null;
-  const pool = deck.items.filter((p) => p.src).map((p) => decode(`d${deck.id}.${p.id}`))
+  const pinned = new Set((deck.pins || []).map((p) => p.id)); // these come at their own card number, never by chance
+  const pool = deck.items.filter((p) => p.src && !pinned.has(p.id)).map((p) => decode(`d${deck.id}.${p.id}`))
     .filter((it) => it && !app.S.sw[it.code] && !ex.has(it.code));
   if (!pool.length) return null;
   const st = stats(cat);
@@ -59,13 +60,30 @@ export function nextItem(cat, ex) {
 export function ensureQueue(cat) {
   const q = app.Q[cat] || (app.Q[cat] = []);
   for (let i = q.length - 1; i >= 0; i--) if (app.S.sw[q[i].code] && !q[i].again) q.splice(i, 1);
-  const ex = new Set(q.map((x) => x.code));
+  const ex = new Set(q.map((x) => x.code)), first = q.length ? 1 : 0; // q[0] may already be on screen
   while (q.length < 3) {
     const it = nextItem(cat, ex);
     if (!it) break;
     q.push(it); ex.add(it.code);
   }
+  placePins(cat, q, first);
   return q;
+}
+
+// A pinned photo goes in at its card number: card of q[i] is (swiped so far) + i + 1. Someone already past
+// that number gets it next, but never in place of a card already on screen (index below first).
+function placePins(cat, q, first) {
+  const deck = findDeck(cat.slice(1));
+  if (!deck?.pins?.length || q.some((x) => x.again)) return; // not into the second look at rejected photos
+  const swiped = Object.keys(app.S.sw).filter((c) => catOf(c) === cat).length;
+  for (const p of deck.pins) {
+    const code = `d${deck.id}.${p.id}`;
+    if (app.S.sw[code] || q.some((x) => x.code === code)) continue;
+    const i = Math.max(p.pos - 1 - swiped, first);
+    if (i > 2) continue; // not its turn yet
+    const it = decode(code);
+    if (it) q.splice(Math.min(i, q.length), 0, tag(it, stats(cat)));
+  }
 }
 
 // Disliked photos shown once more, closest to the taste first. Their verdicts stay until swiped again.
