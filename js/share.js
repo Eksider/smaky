@@ -1,7 +1,7 @@
 // Results as a compact code that fits in a chat message (inside a link to the site), and back.
 import { app, cleanPayload } from './state.js';
 import { stats, profile, allCats } from './engine.js';
-import { pl } from './util.js';
+import { pl, fmtSize } from './util.js';
 
 export function payload() {
   const c = {}, ph = {};
@@ -19,7 +19,7 @@ export function payload() {
       for (const x of st.likes.slice(0, 120)) ph[x.code] = ['', (x.it.photo?.label || '').slice(0, 60)];
     }
   }
-  return { v: 1, n: (app.S.name || '').slice(0, 40), c, ph };
+  return { v: 1, n: (app.S.name || '').slice(0, 40), z: app.S.size, c, ph };
 }
 
 const b64u = {
@@ -69,6 +69,7 @@ export async function shareText() {
   const p = payload(), cats = Object.values(p.c);
   if (!cats.length) return '';
   const lines = [`Мої смаки${p.n ? ' — ' + p.n : ''}`];
+  if (p.z) lines.push(`Розмір каблучки: ${fmtSize(p.z)}`);
   for (const c of cats) lines.push(`${c.t}: ${c.p || 'профіль ще формується'} (${pl(c.l.length + c.s.length, 'вподобання', 'вподобання', 'вподобань')})`);
   lines.push('', 'Уся колекція з фото тут:', shareLink(await pack(p)));
   return lines.join('\n');

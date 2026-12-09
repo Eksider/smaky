@@ -1,11 +1,12 @@
 // App state, local persistence (IndexedDB, then localStorage, then memory) and input sanitising.
-import { now, clone, rid, toast, CODE_RE, CAT_RE, ID_RE, DATA_RE } from './util.js';
+import { now, clone, rid, toast, validSize, CODE_RE, CAT_RE, ID_RE, DATA_RE } from './util.js';
 
 export const DEFAULT_CAT = 'drings';
-export const blank = () => ({ v: 1, sw: {}, decks: [], friends: [], name: '', cat: DEFAULT_CAT, t: 0, bk: null });
+export const blank = () => ({ v: 1, sw: {}, decks: [], friends: [], name: '', size: null, cat: DEFAULT_CAT, t: 0, bk: null });
 
 // sw: { code: [verdict, unixSeconds] } where verdict is 2 super, 1 like, -1 dislike.
 // decks: own photo categories (photos kept on this device); friends: results opened from a code.
+// size: ring size (see SIZES), asked before results can be sent.
 // bk: { t, n } time and number of ratings of the last saved backup file.
 // Built-in catalogs (data/<id>/catalog.json) are not saved: they ship with the app.
 export const app = {
@@ -101,7 +102,7 @@ export function cleanDeck(d) {
 
 export function cleanPayload(p) {
   if (!p || typeof p !== 'object' || !p.c || typeof p.c !== 'object') return null;
-  const o = { v: 1, n: str(p.n, 40), c: {}, ph: {} };
+  const o = { v: 1, n: str(p.n, 40), z: validSize(p.z), c: {}, ph: {} };
   const codes = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string' && CODE_RE.test(x)).slice(0, 200);
   for (const [k, c] of Object.entries(p.c).slice(0, 40)) {
     if (!CAT_RE.test(k) || !c || typeof c !== 'object') continue;
@@ -119,6 +120,7 @@ export function sanitize(o) {
   if (!o || typeof o !== 'object') return null;
   const r = blank();
   r.name = str(o.name, 40);
+  r.size = validSize(o.size);
   if (o.bk && typeof o.bk === 'object') r.bk = { t: +o.bk.t || 0, n: Math.max(0, Math.round(+o.bk.n || 0)) };
   r.cat = typeof o.cat === 'string' && CAT_RE.test(o.cat) ? o.cat : DEFAULT_CAT;
   r.t = +o.t || 0;

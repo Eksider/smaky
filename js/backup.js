@@ -82,6 +82,7 @@ export async function restoreBackup(file) {
   const known = new Set(S.friends.map((f) => JSON.stringify(f.p)));
   S.friends = [...S.friends, ...r.friends.filter((f) => !known.has(JSON.stringify(f.p)))].slice(0, 20);
   if (!S.name) S.name = r.name;
+  if (!S.size) S.size = r.size;
   S.bk = { t: now(), n: Math.max(S.bk?.n || 0, Object.keys(r.sw).length) }; // that file holds this many
   app.Q = {};
   app.HIST = [];

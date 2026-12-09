@@ -32,6 +32,11 @@ export const PATH_RE = /^data\/[a-z0-9_-]+\/(img|hd|px)\/[a-z0-9_-]+\.(webp|jpe?
 export const ID_RE = /^[a-z0-9]{3,12}$/;
 export const DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
+// Ring size: inner diameter in millimetres, the Ukrainian scale, in steps of half a size.
+export const SIZES = Array.from({ length: 21 }, (_, i) => 14 + i / 2);
+export const validSize = (v) => { const n = +v; return v != null && Number.isFinite(n) && n >= 14 && n <= 24 && Number.isInteger(n * 2) ? n : null; };
+export const fmtSize = (n) => String(n).replace('.', ',');
+
 let toastTimer;
 export function toast(msg) {
   const t = $('#toast');

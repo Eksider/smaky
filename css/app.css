@@ -163,7 +163,7 @@ details.rej .grid{margin-top:10px;opacity:.85}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start}
 .panel{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:18px;margin:0 0 16px}
 label.f{display:block;font-size:14px;color:var(--mut);margin:0 0 6px}
-input[type=text],textarea{display:block;font:16px/1.4 Manrope,system-ui,sans-serif;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;margin:0 0 12px}
+input[type=text],input[type=number],textarea{display:block;font:16px/1.4 Manrope,system-ui,sans-serif;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;margin:0 0 12px}
 textarea{min-height:120px;resize:vertical}
 input::placeholder,textarea::placeholder{color:#8f7681}
 input:focus-visible,textarea:focus-visible{outline:2px solid var(--rg);outline-offset:1px}
@@ -172,6 +172,22 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--rg);outline-o
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.warn{background:transparent;color:#ffa3b5;border:1px solid rgba(255,143,166,.4)}
 .btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+/* ring size */
+.szrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.05)}
+.szrow .f{margin:0 0 2px;font-size:13.5px}
+.szrow b{display:block;font:600 24px/1.1 var(--serif);color:var(--rg)}
+.szrow.need{border-color:rgba(242,207,134,.45)}
+.szrow.need b{font:500 15px/1.5 Manrope,system-ui,sans-serif;color:var(--sup)}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;margin:14px 0}
+.sz{all:unset;cursor:pointer;display:grid;place-items:center;min-height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:700;font-size:15.5px;font-variant-numeric:tabular-nums}
+.sz[aria-checked=true]{background:var(--rg);border-color:var(--rg);color:#2b1520}
+.sz:focus-visible{outline:2px solid var(--rg);outline-offset:2px}
+.howto{margin:0 0 16px}
+.howto summary{cursor:pointer;color:var(--mut);font-weight:600;padding:6px 0;min-height:28px}
+.howto input{max-width:200px;margin-bottom:0}
+.fsize{margin:-4px 0 14px;color:var(--mut)}
+.fsize b{font:600 24px/1 var(--serif);color:var(--rg);margin-left:4px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .row.end{justify-content:flex-end}
 .row.center{justify-content:center}
